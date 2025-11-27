@@ -1,71 +1,75 @@
 const express = require('express');
 const connectDB = require('./db');
-// BUG 1: Falta importar a conexão com o banco
+const cors = require('cors'); // Se tiver erro de CORS, instale: npm install cors
 
-// BUG 2: Falta criar a "loja" (instância do app)
-// Dica: const app = ...
-let connection = null;
 const app = express();
 const PORT = 3000;
 
-// BUG 3: O Express não sabe ler JSON (falta middleware)
+// Configurações
 app.use(express.json());
+app.use(express.static('public')); // Se seus arquivos html estiverem na pasta public
+// app.use(cors()); // Descomente se usar front e back em portas diferentes
 
-// BUG 4: O site (index.html) não carrega porque não definimos a pasta pública
-app.use(express.static('public'));
+let connection = null;
 
-// BUG 5: Esta rota está "roubando" o lugar do index.html
-// Apagado!
-
-// ROTA 1: LISTAR USUÁRIOS (READ)
+// ROTA 1: LISTAR (READ)
 app.get('/usuarios', async (req, res) => {
     try {
-      const [rows] = await connection.query('SELECT * FROM usuarios');
-      res.json(rows);
+        const [rows] = await connection.query('SELECT * FROM usuarios');
+        res.json(rows);
     } catch (error) {
-      console.error(error);
-      res.status(500).send('Erro ao buscar usuários');
+        console.error(error);
+        res.status(500).send('Erro ao buscar');
     }
-  });
+});
 
-// ROTA 2: CRIAR USUÁRIO (CREATE)
+// ROTA 2: CRIAR (CREATE)
 app.post('/usuarios', async (req, res) => {
-    const { nome, email } = req.body; // Pega o que o frontend enviou
+    const { nome, email } = req.body;
     try {
-      // As '?' são substituídas pelos valores do array (segurança contra hackers)
-      await connection.query('INSERT INTO usuarios (nome, email) VALUES (?, ?)', [nome, email]);
-      res.status(201).send('Usuário criado com sucesso!');
+        await connection.query('INSERT INTO usuarios (nome, email) VALUES (?, ?)', [nome, email]);
+        res.status(201).send('Criado com sucesso');
     } catch (error) {
-      console.error(error);
-      res.status(500).send('Erro ao criar usuário');
+        console.error(error);
+        res.status(500).send('Erro ao criar');
     }
-  });
+});
 
-// ROTA 3: DELETAR USUÁRIO (DELETE)
+// ROTA 3: DELETAR (DELETE)
 app.delete('/usuarios/:id', async (req, res) => {
-    const { id } = req.params; // Pega o ID que veio na URL
+    const { id } = req.params;
     try {
-      await connection.query('DELETE FROM usuarios WHERE id = ?', [id]);
-      res.send('Usuário apagado!');
+        await connection.query('DELETE FROM usuarios WHERE id = ?', [id]);
+        res.send('Deletado');
     } catch (error) {
-      console.error(error);
-      res.status(500).send('Erro ao apagar');
+        console.error(error);
+        res.status(500).send('Erro ao deletar');
     }
-  });
+});
 
+// ROTA 4: ATUALIZAR (PUT)
+app.put('/usuarios/:id', async (req, res) => {
+    const { id } = req.params;
+    const { nome, email } = req.body;
+    try {
+        await connection.query('UPDATE usuarios SET nome = ?, email = ? WHERE id = ?', [nome, email, id]);
+        res.send('Atualizado com sucesso');
+    } catch (error) {
+        console.error(error);
+        res.status(500).send('Erro ao atualizar');
+    }
+});
+
+// Inicialização
 const startServer = async () => {
-  try {
-    // BUG 6: O servidor tenta abrir a porta ANTES de conectar no banco
     connection = await connectDB();
-
-    app.listen(PORT, () => {
-        console.log(`🚀 Servidor rodando na porta ${PORT}`);
-      });
-    
-  } catch (error) {
-    console.error('Falha ao iniciar:', error);
-  }
+    if (connection) {
+        app.listen(PORT, () => {
+            console.log(`Servidor rodando em http://localhost:${PORT}`);
+        });
+    } else {
+        console.error("Falha ao conectar no Banco. Servidor não subiu.");
+    }
 };
 
-// BUG 7: A função existe, mas ninguém mandou ela rodar.
 startServer();

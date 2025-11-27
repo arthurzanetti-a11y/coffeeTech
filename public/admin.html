@@ -16,15 +16,13 @@
 <body>
     <h1>☕ Painel Administrativo CoffeeTech</h1>
 
-    <!-- ÁREA DE CADASTRO -->
     <div class="card">
-        <h3>Novo Cliente</h3>
+        <h3>Gerenciar Cliente</h3>
         <input type="text" id="nome" placeholder="Nome Completo">
         <input type="email" id="email" placeholder="E-mail">
-        <button onclick="salvarUsuario()">Cadastrar</button>
+        <button id="btnSalvar" onclick="salvarUsuario()">Cadastrar</button>
     </div>
 
-    <!-- ÁREA DE LISTAGEM -->
     <div class="card">
         <h3>Lista de Interessados</h3>
         <ul id="lista">Carregando...</ul>
@@ -32,8 +30,11 @@
 
     <script>
         const API_URL = 'http://localhost:3000/usuarios';
+        
+        // VARIÁVEL DE CONTROLE (CRITICO: Faltava isso)
+        let idParaEditar = null;
 
-        // 1. Função para carregar a lista (READ)
+        // 1. CARREGAR (READ)
         async function carregarLista() {
             const resposta = await fetch(API_URL);
             const usuarios = await resposta.json();
@@ -43,41 +44,80 @@
 
             usuarios.forEach(user => {
                 const li = document.createElement('li');
+                // Note: user.id sem aspas para passar como número
                 li.innerHTML = `
                     <span><strong>${user.nome}</strong> (${user.email})</span>
-                    <button class="delete" onclick="deletarUsuario(${user.id})">Remover</button>
+                    <div>
+                        <button onclick="prepararEdicao(${user.id}, '${user.nome}', '${user.email}')" style="background:#ff9800; margin-right: 5px;">Editar</button>
+                        <button class="delete" onclick="deletarUsuario(${user.id})">Remover</button>
+                    </div>
                 `;
                 lista.appendChild(li);
             });
         }
 
-        // 2. Função para salvar (CREATE)
+        // 2. FUNÇÃO CÉREBRO (DECIDE SE CRIA OU EDITA)
         async function salvarUsuario() {
             const nome = document.getElementById('nome').value;
             const email = document.getElementById('email').value;
 
             if(!nome || !email) return alert('Preencha tudo!');
 
-            await fetch(API_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ nome, email })
-            });
+            // Se idParaEditar tem valor, é EDIÇÃO (PUT)
+            if (idParaEditar !== null) {
+                await fetch(`${API_URL}/${idParaEditar}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome, email })
+                });
+            } 
+            // Se idParaEditar é null, é CRIAÇÃO (POST)
+            else {
+                await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ nome, email })
+                });
+            }
 
-            document.getElementById('nome').value = '';
-            document.getElementById('email').value = '';
-            carregarLista(); // Recarrega a lista para mostrar o novo
+            limparFormulario();
+            carregarLista();
         }
 
-        // 3. Função para deletar (DELETE)
+        // 3. PREPARAR TELA PARA EDIÇÃO
+        function prepararEdicao(id, nome, email) {
+            document.getElementById('nome').value = nome;
+            document.getElementById('email').value = email;
+            idParaEditar = id; // Guarda o ID
+
+            // Muda visual do botão
+            const btn = document.getElementById('btnSalvar');
+            btn.innerText = "Atualizar Dados";
+            btn.style.background = "#ff9800"; // Laranja
+        }
+
+        // 4. DELETAR (DELETE)
         async function deletarUsuario(id) {
-            if(confirm('Tem certeza que deseja remover este cliente?')) {
+            if(confirm('Tem certeza?')) {
                 await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+                if (id === idParaEditar) limparFormulario(); // Se deletar quem estava editando
                 carregarLista();
             }
         }
 
-        // Inicia carregando a lista
+        // 5. LIMPAR FORMULÁRIO
+        function limparFormulario() {
+            document.getElementById('nome').value = '';
+            document.getElementById('email').value = '';
+            idParaEditar = null;
+
+            // Reseta botão
+            const btn = document.getElementById('btnSalvar');
+            btn.innerText = "Cadastrar";
+            btn.style.background = "#6f4e37";
+        }
+
+        // Inicia
         carregarLista();
     </script>
 </body>
